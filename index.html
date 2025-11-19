@@ -1,0 +1,140 @@
+// ----------------- MOTOR PINLERİ -----------------
+const int motorA1  = 5;
+const int motorA2  = 6;
+const int motorB1  = 10;
+const int motorB2  = 9;
+
+// ----------------- DEĞİŞKENLER -----------------
+int state;
+int vSpeed = 255;
+
+// ----------------- EK LED/KONTROL PINLERİ -----------------
+bool led13State = LOW;   // v sinyali için toggle
+
+// 7–8 yanıp sönme için zamanlayıcı
+unsigned long previousMillis = 0;
+const long interval = 750;
+bool toggleState = false;
+
+void setup() {
+  // Motor çıkışları
+  pinMode(motorA1, OUTPUT);
+  pinMode(motorA2, OUTPUT);
+  pinMode(motorB1, OUTPUT);
+  pinMode(motorB2, OUTPUT);
+
+  // Ek pinler
+  pinMode(12, OUTPUT);   // W ve w kontrol
+  pinMode(13, OUTPUT);   // v kontrol (toggle)
+  pinMode(7, OUTPUT);    // yanıp sönme
+  pinMode(8, OUTPUT);    // yanıp sönme
+
+  Serial.begin(9600);
+}
+
+void loop() {
+
+  // -----------------------------------------------------
+  // 7 ve 8. pinlerin sırayla yanıp sönmesi (delay kullanmadan)
+  // -----------------------------------------------------
+  unsigned long currentMillis = millis();
+  if (currentMillis - previousMillis >= interval) {
+    previousMillis = currentMillis;
+
+    toggleState = !toggleState;
+
+    if (toggleState) {
+      digitalWrite(8, HIGH);
+      digitalWrite(7, LOW);
+    } else {
+      digitalWrite(8, LOW);
+      digitalWrite(7, HIGH);
+    }
+  }
+
+  // -----------------------------------------------------
+  // Bluetooth veri okuma
+  // -----------------------------------------------------
+  if (Serial.available() > 0) {
+    state = Serial.read();
+  }
+
+  // -----------------------------------------------------
+  // 13. PIN TOGGLE — "v" sinyali
+  // -----------------------------------------------------
+  if (state == 'v') {
+    led13State = !led13State;
+    digitalWrite(13, led13State);
+  }
+
+  // -----------------------------------------------------
+  // 12. PIN AÇMA — "W" sinyali
+  // -----------------------------------------------------
+  if (state == 'W') {
+    digitalWrite(12, HIGH);
+  }
+
+  // -----------------------------------------------------
+  // 12. PIN KAPATMA — "w" sinyali
+  // -----------------------------------------------------
+  if (state == 'w') {
+    digitalWrite(12, LOW);
+  }
+
+  // -----------------------------------------------------
+  // HIZ AYARLARI
+  // -----------------------------------------------------
+  if (state == '0') vSpeed = 0;
+  else if (state == '1') vSpeed = 100;
+  else if (state == '2') vSpeed = 180;
+  else if (state == '3') vSpeed = 200;
+  else if (state == '4') vSpeed = 255;
+
+  // -----------------------------------------------------
+  // ARABA HAREKET KONTROLLERİ
+  // -----------------------------------------------------
+  if (state == 'F') {  // İleri
+    analogWrite(motorA1, vSpeed);  analogWrite(motorA2, 0);
+    analogWrite(motorB1, vSpeed);  analogWrite(motorB2, 0);
+  }
+
+  else if (state == 'G') { // İleri Sol
+    analogWrite(motorA1, vSpeed);  analogWrite(motorA2, 0);
+    analogWrite(motorB1, 100);     analogWrite(motorB2, 0);
+  }
+
+  else if (state == 'I') { // İleri Sağ
+    analogWrite(motorA1, 100);     analogWrite(motorA2, 0);
+    analogWrite(motorB1, vSpeed);  analogWrite(motorB2, 0);
+  }
+
+  else if (state == 'B') { // Geri
+    analogWrite(motorA1, 0);       analogWrite(motorA2, vSpeed);
+    analogWrite(motorB1, 0);       analogWrite(motorB2, vSpeed);
+  }
+
+  else if (state == 'H') { // Geri Sol
+    analogWrite(motorA1, 0);       analogWrite(motorA2, 100);
+    analogWrite(motorB1, 0);       analogWrite(motorB2, vSpeed);
+  }
+
+  else if (state == 'J') { // Geri Sağ
+    analogWrite(motorA1, 0);       analogWrite(motorA2, vSpeed);
+    analogWrite(motorB1, 0);       analogWrite(motorB2, 100);
+  }
+
+  else if (state == 'L') { // Sol
+    analogWrite(motorA1, vSpeed);  analogWrite(motorA2, 150);
+    analogWrite(motorB1, 0);       analogWrite(motorB2, 0);
+  }
+
+  else if (state == 'R') { // Sağ
+    analogWrite(motorA1, 0);       analogWrite(motorA2, 0);
+    analogWrite(motorB1, vSpeed);  analogWrite(motorB2, 150);
+  }
+
+  else if (state == 'S') { // Stop
+    analogWrite(motorA1, 0);  analogWrite(motorA2, 0);
+    analogWrite(motorB1, 0);  analogWrite(motorB2, 0);
+  }
+}
